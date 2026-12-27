@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>CrawlHub Proxy Manager</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <svg class="brand-mark" viewBox="0 0 32 32" width="20" height="20" aria-hidden="true">
+          <path d="M16 7 20 16 16 25 12 16Z" fill="#2563eb"/>
+          <path d="M3 4 10 11H12M29 4 22 11H20M3 28 10 21H12M29 28 22 21H20" stroke="#2563eb" stroke-width="3.4" stroke-linejoin="miter" fill="none"/>
+        </svg>
+        <span class="brand-name">CrawlHub Proxy</span>
+      </div>
+      <div class="topbar-actions">
+        <span id="webrtc-pill" class="pill pill-muted" title="WebRTC non-proxied UDP protection">WebRTC</span>
+        <button type="button" id="btn-open-options" class="btn btn-ghost btn-xs">Settings</button>
+      </div>
+    </header>
+
+    <div id="alert-banner" class="alert hidden" role="alert"></div>
+    <div id="ff-perm-banner" class="alert hidden" role="alert">
+      <span>Firefox requires all-sites permission to route and authenticate proxies.</span>
+      <button type="button" id="btn-grant-ff-perm" class="btn btn-primary btn-xs" style="margin-top:6px;">Grant permission</button>
+    </div>
+
+    <section class="status-card" aria-label="Connection status">
+      <div class="status-head">
+        <div class="status-meta">
+          <div class="status-line">
+            <span id="status-dot" class="dot dot-off" aria-hidden="true"></span>
+            <strong id="status-title">Direct connection</strong>
+          </div>
+          <div id="status-sub" class="status-sub mono">No proxy active</div>
+        </div>
+        <div class="status-controls">
+          <button type="button" id="btn-rotate-resi" class="btn btn-secondary btn-sm hidden">Rotate IP</button>
+          <button type="button" id="btn-disconnect" class="btn btn-danger-soft btn-sm hidden">Disconnect</button>
+        </div>
+      </div>
+
+      <div class="ip-bar">
+        <div class="ip-info">
+          <span class="ip-label">Exit IP</span>
+          <span id="ip-value" class="ip-value mono">Not checked</span>
+          <span id="ip-meta" class="ip-meta"></span>
+        </div>
+        <div class="ip-actions">
+          <button type="button" id="btn-check-ip" class="btn btn-secondary btn-xs">Check IP</button>
+          <button type="button" id="btn-copy-curl" class="btn btn-ghost btn-xs hidden">Copy cURL</button>
+        </div>
+      </div>
+    </section>
+
+    <nav class="tabs" role="tablist" aria-label="Sections">
+      <button type="button" class="tab is-active" role="tab" aria-selected="true" data-tab="profiles">Profiles</button>
+      <button type="button" class="tab" role="tab" aria-selected="false" data-tab="crawlhub">CrawlHub</button>
+      <button type="button" class="tab" role="tab" aria-selected="false" data-tab="rules">Rules</button>
+    </nav>
+
+    <main class="content">
+      <!-- TAB 1: PROFILES -->
+      <section id="panel-profiles" class="panel" role="tabpanel">
+        <div class="panel-toolbar">
+          <input type="search" id="profile-search" class="input input-sm hidden" placeholder="Filter profiles">
+          <button type="button" id="btn-toggle-add" class="btn btn-primary btn-sm">Add proxy</button>
+        </div>
+
+        <form id="profile-form" class="card form-card hidden" autocomplete="off">
+          <div class="form-head">
+            <strong id="form-title">Add proxy profile</strong>
+            <button type="button" id="btn-cancel-form" class="btn btn-ghost btn-xs">Cancel</button>
+          </div>
+          <input type="hidden" id="pf-id">
+
+          <label class="field">
+            <span>Quick paste (optional)</span>
+            <input type="text" id="pf-paste" class="input mono" placeholder="http://user:pass@host:port or host:port:user:pass">
+          </label>
+
+          <div class="grid-2">
+            <label class="field">
+              <span>Name</span>
+              <input type="text" id="pf-name" class="input" placeholder="US Residential" maxlength="64" required>
+            </label>
+            <label class="field">
+              <span>Protocol</span>
+              <select id="pf-protocol" class="input">
+                <option value="http">HTTP</option>
+                <option value="https">HTTPS</option>
+                <option value="socks5">SOCKS5</option>
+                <option value="socks4">SOCKS4</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="grid-host">
+            <label class="field">
+              <span>Host or IP</span>
+              <input type="text" id="pf-host" class="input mono" placeholder="proxy.crawlhub.ai" required>
+            </label>
+            <label class="field">
+              <span>Port</span>
+              <input type="number" id="pf-port" class="input mono" min="1" max="65535" placeholder="8000" required>
+            </label>
+          </div>
+
+          <div class="grid-2">
+            <label class="field">
+              <span>Username</span>
+              <input type="text" id="pf-user" class="input mono" placeholder="Optional">
+            </label>
+            <label class="field">
+              <span>Password</span>
+              <input type="password" id="pf-pass" class="input mono" placeholder="Optional">
+            </label>
+          </div>
+
+          <div class="grid-2">
+            <label class="field">
+              <span>Country badge</span>
+              <input type="text" id="pf-country" class="input mono" placeholder="US" maxlength="2">
+            </label>
+            <label class="field">
+              <span>Tag color</span>
+              <select id="pf-color" class="input">
+                <option value="blue">Blue</option>
+                <option value="teal">Teal</option>
+                <option value="amber">Amber</option>
+                <option value="slate">Slate</option>
+                <option value="rose">Rose</option>
+                <option value="violet">Violet</option>
+              </select>
+            </label>
+          </div>
+
+          <p id="socks5-auth-note" class="note hidden">
+            Chrome and Edge do not support username and password auth on SOCKS5 proxies. Use HTTP/HTTPS or IP-whitelisted SOCKS5 here, or Firefox for authenticated SOCKS5.
+          </p>
+
+          <div class="form-actions">
+            <button type="submit" class="btn btn-primary btn-sm">Save profile</button>
+            <button type="button" id="btn-save-connect" class="btn btn-secondary btn-sm">Save and connect</button>
+          </div>
+        </form>
+
+        <div id="profile-list" class="list"></div>
+      </section>
+
+      <!-- TAB 2: CRAWLHUB -->
+      <section id="panel-crawlhub" class="panel hidden" role="tabpanel">
+        <div id="ch-disconnected" class="card">
+          <h2 class="card-title">Connect CrawlHub account</h2>
+          <p class="card-desc">
+            Load your wallet balance, Residential country and sticky session controls, and static ISP proxy lists with one API key. Works without an account if you only use custom proxies.
+          </p>
+          <form id="ch-key-form" class="stack-sm" autocomplete="off">
+            <label class="field">
+              <span>CrawlHub API key</span>
+              <input type="password" id="ch-api-key" class="input mono" placeholder="ch_mcp_..." required>
+            </label>
+            <div class="row-gap">
+              <button type="submit" id="btn-ch-connect" class="btn btn-primary btn-sm">Connect key</button>
+              <button type="button" id="btn-ch-open-keys" class="btn btn-secondary btn-sm">Get API key</button>
+            </div>
+          </form>
+          <p class="helper-row">
+            Stored locally in this browser only.
+            <a href="#" id="link-ch-signup">Create free account</a>
+          </p>
+        </div>
+
+        <div id="ch-connected" class="stack hidden">
+          <div class="card account-card">
+            <div class="account-top">
+              <div>
+                <div id="ch-email" class="account-email"></div>
+                <div id="ch-code" class="account-code mono"></div>
+              </div>
+              <div class="row-gap">
+                <button type="button" id="btn-ch-sync" class="btn btn-secondary btn-xs">Refresh</button>
+                <button type="button" id="btn-ch-signout" class="btn btn-ghost btn-xs">Disconnect</button>
+              </div>
+            </div>
+            <div class="stats-grid">
+              <div class="stat">
+                <span class="stat-label">Wallet</span>
+                <strong id="ch-balance" class="stat-val mono">$0.00</strong>
+              </div>
+              <div class="stat">
+                <span class="stat-label">Residential</span>
+                <strong id="ch-resi-gb" class="stat-val mono">0.00 GB</strong>
+              </div>
+              <div class="stat">
+                <span class="stat-label">ISP lists</span>
+                <strong id="ch-isp-count" class="stat-val mono">0</strong>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head-row">
+              <h2 class="card-title">Residential quick connect</h2>
+              <span id="ch-gw-pill" class="pill pill-muted">Gateway</span>
+            </div>
+            <p id="ch-no-resi-pass" class="note hidden">
+              No saved residential proxy password found. Generate one in CrawlHub Dashboard first, then click Refresh.
+            </p>
+            <div id="ch-resi-controls" class="stack-sm">
+              <div class="grid-2">
+                <label class="field">
+                  <span>Country</span>
+                  <select id="resi-country" class="input"></select>
+                </label>
+                <label class="field">
+                  <span>City (optional)</span>
+                  <input type="text" id="resi-city" class="input" placeholder="new york" maxlength="40">
+                </label>
+              </div>
+              <div class="grid-2">
+                <label class="field">
+                  <span>Session mode</span>
+                  <select id="resi-mode" class="input">
+                    <option value="sticky">Sticky session</option>
+                    <option value="rotating">Rotating per request</option>
+                  </select>
+                </label>
+                <label class="field" id="resi-ttl-wrap">
+                  <span>Sticky duration</span>
+                  <select id="resi-ttl" class="input">
+                    <option value="5">5 min</option>
+                    <option value="10" selected>10 min</option>
+                    <option value="30">30 min</option>
+                    <option value="60">60 min</option>
+                    <option value="120">120 min</option>
+                  </select>
+                </label>
+              </div>
+              <div class="row-gap">
+                <button type="button" id="btn-resi-connect" class="btn btn-primary btn-sm">Connect residential</button>
+                <button type="button" id="btn-resi-save" class="btn btn-secondary btn-sm">Save profile</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head-row">
+              <h2 class="card-title">Static ISP proxies</h2>
+              <button type="button" id="btn-ch-billing" class="btn btn-ghost btn-xs">Top up</button>
+            </div>
+            <div id="ch-isp-list" class="list-compact"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: RULES -->
+      <section id="panel-rules" class="panel hidden" role="tabpanel">
+        <div class="card">
+          <div class="card-head-row">
+            <div>
+              <h2 class="card-title">Auto-Switch by domain</h2>
+              <p class="card-desc-sm">Route matching domains through selected proxies and keep other traffic direct.</p>
+            </div>
+            <button type="button" id="btn-toggle-rules" class="btn btn-primary btn-sm">Enable</button>
+          </div>
+        </div>
+
+        <form id="rule-quick-form" class="card stack-sm" autocomplete="off">
+          <div class="grid-2">
+            <label class="field">
+              <span>Domain pattern</span>
+              <input type="text" id="rule-pattern" class="input mono" placeholder="*.example.com" required>
+            </label>
+            <label class="field">
+              <span>Proxy</span>
+              <select id="rule-profile" class="input"></select>
+            </label>
+          </div>
+          <div class="row-gap">
+            <button type="submit" class="btn btn-secondary btn-sm">Add rule</button>
+            <button type="button" id="btn-rule-current-site" class="btn btn-ghost btn-xs">Use current tab</button>
+          </div>
+        </form>
+
+        <div id="rules-list" class="list"></div>
+
+        <div class="footer-link-bar">
+          <button type="button" id="btn-open-bypass" class="btn btn-ghost btn-xs">Edit bypass list and bulk import</button>
+        </div>
+      </section>
+    </main>
+
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+  </div>
+
+  <script type="module" src="popup.js"></script>
+</body>
+</html>
