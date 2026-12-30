@@ -97,7 +97,7 @@ async function run() {
     const pop = new Cdp(popTarget.webSocketDebuggerUrl);
     await pop.connect();
     await pop.send('Page.enable');
-    await pop.send('Emulation.setDeviceMetricsOverride', { width: 380, height: 560, deviceScaleFactor: 2, mobile: false });
+    await pop.send('Emulation.setDeviceMetricsOverride', { width: 380, height: 590, deviceScaleFactor: 2, mobile: false });
     await new Promise((r) => setTimeout(r, 500));
 
     // Seed clean realistic showcase data into local storage
@@ -108,7 +108,7 @@ async function run() {
       lastProfileId: 'demo-us',
       activeTransientProfile: null,
       profiles: [
-        { id: 'demo-us', name: 'US Residential Sticky', protocol: 'http', host: 'proxy.crawlhub.ai', port: 8000, username: 'crh_demo__cc_us__sid_a1b2__min_30', password: 'demo', country: 'US', color: 'blue', source: 'crawlhub-residential' },
+        { id: 'demo-us', name: 'US Residential Sticky', protocol: 'https', host: 'proxy.crawlhub.ai', port: 8000, username: 'crh_demo__cc_us__sid_a1b2__min_30', password: 'demo', country: 'US', color: 'blue', source: 'crawlhub-residential' },
         { id: 'demo-de', name: 'DE Static ISP #1', protocol: 'http', host: '198.51.100.20', port: 8000, username: 'isp_de_01', password: 'demo', country: 'DE', color: 'teal', source: 'crawlhub-isp' },
         { id: 'demo-gb', name: 'UK Datacenter SOCKS5', protocol: 'socks5', host: '203.0.113.44', port: 1080, username: '', password: '', country: 'GB', color: 'amber', source: 'custom' },
       ],

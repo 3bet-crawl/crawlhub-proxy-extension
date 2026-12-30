@@ -60,7 +60,7 @@ def make_slide_1():
         'Quick paste any format (URL or host:port:user:pass)',
         'Live exit IP check and 1-click Copy cURL',
         'WebRTC non-proxied UDP leak protection',
-        'Zero analytics and local-only credential storage',
+        'No analytics. Logins are stored in your browser',
     ]
     by = 415
     for b in bullets:

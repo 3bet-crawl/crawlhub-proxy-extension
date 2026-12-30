@@ -23,10 +23,14 @@
   box-sizing: border-box;
 }
 
+html {
+  width: 380px;
+  scrollbar-width: thin;
+}
+
 html, body {
   margin: 0;
   padding: 0;
-  width: 380px;
   min-height: 460px;
   max-height: 590px;
   overflow-x: hidden;
