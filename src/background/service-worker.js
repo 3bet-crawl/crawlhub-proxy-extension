@@ -2,7 +2,7 @@ import { callApi, ext, isFirefox } from '../lib/browser-api.js';
 import { checkCurrentExitIp, syncCrawlHubAccount } from '../lib/crawlhub-api.js';
 import { evaluateRoute, generatePacScript, resolveFirefoxProxyInfo } from '../lib/pac-generator.js';
 import { buildCrawlHubResidentialProfile, generateSessionId, parseBypassList } from '../lib/proxy-parser.js';
-import { loginOf, proxyOrigin, routeSignature, staleOrigins } from '../lib/proxy-logins.js';
+import { loginHash, proxyOrigin, routeSignature, staleOrigins } from '../lib/proxy-logins.js';
 import { getActiveProfile, getProfilesIndex, loadState, saveState } from '../lib/storage.js';
 
 let cachedState = null;
@@ -26,7 +26,9 @@ async function persistAndApply(nextState) {
   return cachedState;
 }
 
-// ---- Proxy logins that Chromium remembers (see lib/proxy-logins.js). Kept in memory only, never on disk. ----
+// ---- Proxy logins that Chromium remembers (see lib/proxy-logins.js), as hashes. ----
+// storage.session ends with the browser, like the remembered logins. It also ends when the extension updates, but the
+// remembered logins do not, so a copy in storage.local is read back after an update.
 const LOGINS_KEY = 'usedProxyLogins';
 let usedLogins = null;
 
@@ -40,30 +42,41 @@ async function ensureUsedLogins() {
 }
 
 async function saveUsedLogins() {
-  const area = ext?.storage?.session;
-  if (area) await callApi(area.set.bind(area), { [LOGINS_KEY]: usedLogins });
+  for (const area of [ext?.storage?.session, ext?.storage?.local]) {
+    if (area) await callApi(area.set.bind(area), { [LOGINS_KEY]: usedLogins });
+  }
+}
+
+async function restoreUsedLogins() {
+  if (!ext?.browsingData) return;
+  const area = ext.storage.local;
+  const raw = await callApi(area.get.bind(area), [LOGINS_KEY]);
+  usedLogins = { ...raw?.[LOGINS_KEY], ...(await ensureUsedLogins()) };
+  await saveUsedLogins();
 }
 
 async function rememberLogin(creds) {
   const origin = proxyOrigin(creds);
   if (!ext?.browsingData || !origin) return;
   const used = await ensureUsedLogins();
-  const login = loginOf(creds);
+  const login = await loginHash(creds);
   if (used[origin]?.login === login) return;
   used[origin] = { login, since: used[origin]?.since || Date.now() };
   await saveUsedLogins();
 }
 
-// The browser has no call for "forget this proxy login". Clearing cookies for the proxy's own origin does it. `since`
-// limits that to the time after the login was first used, so older cookies of the proxy provider's site stay.
+// The browser has no call for "forget this proxy login". Clearing cookies for the proxy's origin does it.
+// Chromium clears them for the whole registrable domain; `since` keeps the ones older than the login's first use.
 async function resetStaleLogins(state) {
   if (!ext?.browsingData) return;
   const used = await ensureUsedLogins();
-  for (const origin of staleOrigins(state, used)) {
-    await callApi(ext.browsingData.remove.bind(ext.browsingData), { since: used[origin].since - 1000, origins: [origin] }, { cookies: true });
+  for (const origin of await staleOrigins(state, used)) {
+    const since = used[origin].since - 1000;
+    // Drop the record first: an open tab can sign in with the new login while the browser still clears the old one.
     delete used[origin];
+    await saveUsedLogins();
+    await callApi(ext.browsingData.remove.bind(ext.browsingData), { since, origins: [origin] }, { cookies: true });
   }
-  await saveUsedLogins();
 }
 
 function normalizeHostCompare(host) {
@@ -370,7 +383,8 @@ async function init() {
   await applyAll(state);
 }
 
-ext.runtime.onInstalled?.addListener(() => {
+ext.runtime.onInstalled?.addListener((details) => {
+  if (details?.reason === 'update') restoreUsedLogins().catch(() => {});
   init().catch(() => {});
 });
 ext.runtime.onStartup?.addListener(() => {
@@ -554,6 +568,9 @@ async function handleMessage(msg) {
     case 'CHECK_IP': {
       const ipInfo = await checkCurrentExitIp();
       const latest = await ensureState();
+      if (routeSignature(latest) !== routeSignature(state)) {
+        return { ok: false, error: 'The proxy changed during the check. Click Check IP again.' };
+      }
       const next = await saveState({
         ...latest,
         lastIpCheck: ipInfo,

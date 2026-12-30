@@ -32,16 +32,25 @@ Good to know:
 
 Privacy:
 - No analytics, no tracking, and no third-party scripts in the extension.
-- Profiles, proxy logins, rules, and the optional API key are stored in your browser. A proxy login is sent only to its own proxy server. The API key is sent only to crawlhub.ai, when you click Connect key or Refresh.
+- Profiles, proxy logins, rules, and the optional API key are stored in your browser. The extension sends a proxy login only to its own proxy server. With an HTTPS proxy the login is encrypted on the way; with an HTTP proxy it is not.
+- Copy cURL puts the proxy login on your clipboard when you click it. The API key is sent only to crawlhub.ai, when you click Connect key or Refresh.
 - Check IP asks crawlhub.ai for your current IP address and its approximate location.
+
+## Single Purpose
+
+Manage the browser's proxy connection: save proxies, switch between them, choose which sites use them, and check the resulting exit IP.
+
+## Remote Code
+
+No. All code is in the package. The extension loads no remote scripts and does not use eval.
 
 ## Permission Justifications (for Store Reviewers)
 
 - `proxy`: Required to apply the user's selected proxy server, bypass list, or Auto-Switch PAC script to browser network traffic.
 - `webRequest` + `webRequestAuthProvider` (Chrome/Edge) / `webRequestBlocking` (Firefox): Required to supply saved proxy credentials when a configured proxy responds with HTTP 407 Proxy Authentication Required (`details.isProxy === true` only; never touches website authentication).
 - `host_permissions: <all_urls>`: Required by browser `webRequest.onAuthRequired` so authenticated proxies work on any website the user visits.
-- `privacy`: Required to toggle `webRTCIPHandlingPolicy` (`disable_non_proxied_udp`) when the user enables WebRTC leak protection while a proxy is active.
-- `browsingData`: Required to make Chrome forget the old proxy login when the user picks another country, rotates the IP, or connects another login on the same proxy server. Without it Chrome keeps the old exit IP. The call is limited to the proxy server's own origin and to the time since that login was first used. It never touches history, saved passwords, or other sites.
+- `privacy`: Required to toggle `webRTCIPHandlingPolicy` (`disable_non_proxied_udp`) while a proxy is active and WebRTC leak protection is on. It is on by default, and the user can turn it off in Settings.
+- `browsingData`: Required to make Chrome forget the old proxy login when the user picks another country, rotates the IP, or connects another login on the same proxy server. Without it Chrome keeps the old exit IP. The call names only the proxy server's origin and only the time since that login was first used. Chrome clears cookies for the whole registrable domain of that origin, so it can sign the user out of that proxy provider's website. History, saved passwords, and cookies of other sites are not touched.
 - `storage`: Required to persist user-created proxy profiles, domain rules, bypass lists, and preferences locally in `storage.local`.
 - `activeTab`: Required only when the user clicks "Copy cURL" or "Use current tab" in the popup to read the active tab's URL/hostname.
 
@@ -61,6 +70,6 @@ Requests the extension makes, all started by a click:
   1. `https://crawlhub.ai/tools/ip.json` on "Check IP".
   2. `https://crawlhub.ai/mcp` on "Connect key" or "Refresh", with the user's own CrawlHub API key.
 
-While a proxy is on, browser traffic goes through the proxy that the user chose.
+While a proxy is on, browser traffic goes through the proxy that the user chose, except sites on the bypass list and sites that Auto-Switch rules send direct.
 
 Certifications: data is not sold, not used for anything unrelated to the extension, and not used for creditworthiness or lending.

@@ -1,6 +1,6 @@
 {
   "name": "@crawlhub/proxy-manager",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Free HTTP, HTTPS, and SOCKS5 proxy switcher for Chrome, Edge, and Firefox with native CrawlHub Residential & ISP sync, domain routing rules, and WebRTC leak protection.",
   "private": true,
   "type": "module",
@@ -13,7 +13,7 @@
   "scripts": {
     "icons": "python3 scripts/generate-icons.py",
     "build": "node scripts/build.mjs",
-    "test": "node --test test/proxy-parser.test.mjs test/pac-generator.test.mjs test/crawlhub-api.test.mjs test/proxy-logins.test.mjs",
+    "test": "node --test test/proxy-parser.test.mjs test/pac-generator.test.mjs test/crawlhub-api.test.mjs test/proxy-logins.test.mjs test/service-worker.test.mjs",
     "test:e2e": "node test/e2e-chrome.mjs",
     "check": "npm run build && npm test"
   }

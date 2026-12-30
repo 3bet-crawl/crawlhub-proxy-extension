@@ -17,6 +17,12 @@ export function loginOf(profile) {
   return `${profile?.username || ''}\n${profile?.password || ''}`;
 }
 
+// A hash is enough to see that a login changed, so the record never holds the login itself.
+export async function loginHash(profile) {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(loginOf(profile)));
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
 function routedProfiles(state) {
   if (state?.mode === 'fixed') return [getActiveProfile(state)].filter(Boolean);
   if (state?.mode !== 'rules') return [];
@@ -26,20 +32,26 @@ function routedProfiles(state) {
   return ids.filter((id) => id && Object.hasOwn(index, id)).map((id) => index[id]);
 }
 
-// { 'http://proxy.example:8000': Set(login) } for every server that the current mode can use.
-export function loginsByOrigin(state) {
+// { 'http://proxy.example:8000': Map(login => profile) } for every server that the current mode can use. A profile without
+// a login counts too: the browser would still send the remembered one.
+function loginsByOrigin(state) {
   const out = {};
   for (const p of routedProfiles(state)) {
     const origin = proxyOrigin(p);
-    if (origin && p.username) (out[origin] ||= new Set()).add(loginOf(p));
+    if (origin) (out[origin] ||= new Map()).set(loginOf(p), p);
   }
   return out;
 }
 
-// Servers whose remembered login is not one the current mode wants. `used` is { origin: { login, since } }.
-export function staleOrigins(state, used) {
-  const wanted = loginsByOrigin(state);
-  return Object.keys(used || {}).filter((origin) => wanted[origin] && !wanted[origin].has(used[origin].login));
+// Servers whose remembered login is not one the current mode wants. `used` is { origin: { login: hash, since } }.
+export async function staleOrigins(state, used) {
+  const stale = [];
+  for (const [origin, logins] of Object.entries(loginsByOrigin(state))) {
+    if (!used?.[origin]) continue;
+    const wanted = await Promise.all([...logins.values()].map(loginHash));
+    if (!wanted.includes(used[origin].login)) stale.push(origin);
+  }
+  return stale;
 }
 
 // Servers that Auto-Switch would need two logins for at the same time, which the browser cannot do.
