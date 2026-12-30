@@ -20,8 +20,9 @@ Website and documentation: https://crawlhub.ai/tools/proxy-extension/
 
 - No telemetry, analytics scripts, or third-party tracking inside the extension.
 - Profiles, logins, domain rules, and your optional CrawlHub API key are stored in this browser (`storage.local`, not encrypted by the extension). A proxy login is sent only to its own proxy server, and the API key only to `https://crawlhub.ai/mcp`.
-- The extension calls crawlhub.ai only when you click Connect key or Refresh (`/mcp`) or Check IP (`/tools/ip.json`). While a proxy is on, your browser traffic goes through that proxy.
-- `browsingData`: Chromium remembers one login per proxy server. When you change the login (new country, Rotate IP), the extension asks the browser to forget the old one. The same browser call deletes cookies of the proxy server's own domain that were set after that login was first used.
+- The extension calls crawlhub.ai only when you click Connect key or Refresh (`/mcp`) or Check IP (`/tools/ip.json`). While a proxy is on, your browser traffic goes through that proxy, except bypassed sites and sites that your rules send direct.
+- With an HTTPS proxy the login is encrypted on the way; with an HTTP proxy it is not. Copy cURL puts the proxy login on your clipboard.
+- `browsingData`: Chromium remembers one login per proxy server. When you change the login (new country, Rotate IP), the extension asks the browser to forget the old one. The same browser call deletes cookies of the proxy server's whole domain, subdomains included, that were set after that login was first used. This can sign you out of that provider's website.
 - Privacy policy: https://crawlhub.ai/legal/privacy/
 
 ## Install from Release ZIP (Unpacked)

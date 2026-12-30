@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "CrawlHub Proxy Manager",
   "short_name": "CrawlHub",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Free HTTP, HTTPS, and SOCKS5 proxy switcher with domain rules, WebRTC leak protection, live IP check, and optional CrawlHub sync.",
   "homepage_url": "https://crawlhub.ai/tools/proxy-extension/",
   "minimum_chrome_version": "108",
