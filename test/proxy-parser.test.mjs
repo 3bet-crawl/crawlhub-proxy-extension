@@ -115,3 +115,8 @@ test('handles @ in colon passwords, default 80/443 URL ports, and raw % in URL c
     { protocol: 'http', host: 'proxy.example', port: 8080, username: 'u', password: '100%pass' }
   );
 });
+
+test('CrawlHub Residential reaches the gateway over TLS', () => {
+  const p = buildCrawlHubResidentialProfile({ login: 'crh_x', password: 'pw', country: 'US' });
+  assert.deepEqual([p.protocol, p.host, p.port], ['https', 'proxy.crawlhub.ai', 8000]);
+});

@@ -15,20 +15,25 @@ Use this copy when submitting CrawlHub Proxy Manager to Chrome Web Store, Micros
 
 ## Full Description
 
-CrawlHub Proxy Manager is a lightweight, open-source proxy switcher for Chrome, Edge, and Firefox. It works with any HTTP, HTTPS, SOCKS5, or SOCKS4 proxy provider with no account required, and adds optional one-click sync for CrawlHub accounts.
+CrawlHub Proxy Manager is a lightweight, open-source proxy switcher for Chrome, Edge, and Firefox. It works with HTTP, HTTPS, SOCKS5, and SOCKS4 proxies from any provider, with no account required, and adds optional one-click sync for CrawlHub accounts.
 
 What you can do:
-- Switch between unlimited custom proxy profiles in one click or with Alt+Shift+P.
+- Switch between your proxy profiles in one click, and turn the last one on or off with Alt+Shift+P.
 - Paste any common proxy format (http://user:pass@host:port, host:port:user:pass, user:pass@host:port, or host:port) or bulk-import proxy lists.
-- Handle proxy authentication automatically without repeated browser sign-in popups.
+- Sign in to HTTP and HTTPS proxies automatically, without repeated browser sign-in popups.
 - Route specific domains through chosen proxies using Auto-Switch rules (for example *.example.com) while keeping local and bypass domains direct.
 - Block WebRTC non-proxied UDP IP leaks automatically while connected to a proxy.
 - Verify your live exit IP, country, city, and latency in one click, and copy a ready cURL command for the current tab.
 - Optionally connect a CrawlHub API key (ch_mcp_...) from your dashboard to check wallet and residential GB balance, select country, city, and sticky session duration, rotate sticky IPs in one click, and import Static ISP proxies.
 
+Good to know:
+- Chrome and Edge cannot sign in to SOCKS5 proxies with a username and password. Use HTTP or HTTPS, or a SOCKS5 proxy that allows your IP.
+- The browser uses one login per proxy server at a time, so rules cannot use two countries of the same gateway at once.
+
 Privacy:
-- No analytics, no tracking, and no third-party scripts.
-- Profiles, proxy credentials, rules, and optional API keys stay strictly in local browser storage.
+- No analytics, no tracking, and no third-party scripts in the extension.
+- Profiles, proxy logins, rules, and the optional API key are stored in your browser. A proxy login is sent only to its own proxy server. The API key is sent only to crawlhub.ai, when you click Connect key or Refresh.
+- Check IP asks crawlhub.ai for your current IP address and its approximate location.
 
 ## Permission Justifications (for Store Reviewers)
 
@@ -36,12 +41,26 @@ Privacy:
 - `webRequest` + `webRequestAuthProvider` (Chrome/Edge) / `webRequestBlocking` (Firefox): Required to supply saved proxy credentials when a configured proxy responds with HTTP 407 Proxy Authentication Required (`details.isProxy === true` only; never touches website authentication).
 - `host_permissions: <all_urls>`: Required by browser `webRequest.onAuthRequired` so authenticated proxies work on any website the user visits.
 - `privacy`: Required to toggle `webRTCIPHandlingPolicy` (`disable_non_proxied_udp`) when the user enables WebRTC leak protection while a proxy is active.
+- `browsingData`: Required to make Chrome forget the old proxy login when the user picks another country, rotates the IP, or connects another login on the same proxy server. Without it Chrome keeps the old exit IP. The call is limited to the proxy server's own origin and to the time since that login was first used. It never touches history, saved passwords, or other sites.
 - `storage`: Required to persist user-created proxy profiles, domain rules, bypass lists, and preferences locally in `storage.local`.
 - `activeTab`: Required only when the user clicks "Copy cURL" or "Use current tab" in the popup to read the active tab's URL/hostname.
 
-## Data Disclosure (Chrome Web Store / Edge / Firefox)
+## Data Disclosure (Chrome Web Store / Edge)
 
-- Does the extension collect or transmit user browsing history, website content, or analytics? **No.**
-- Only explicit user-triggered requests are sent:
-  1. `https://crawlhub.ai/tools/ip.json` when the user clicks "Check IP" to display their active exit IP and country.
-  2. `https://crawlhub.ai/mcp` when the user enters their own CrawlHub API key and clicks "Connect key" or "Refresh" to sync their account proxies.
+Chrome counts data that stays on the device too, so tick these types:
+
+- **Personally identifiable information**: with a CrawlHub key, the account email, customer code, and workspace name are loaded from crawlhub.ai and stored in the browser.
+- **Authentication information**: proxy usernames and passwords, and the optional CrawlHub API key.
+- **Location**: Check IP returns the current IP address, country, and city. The last result is stored in the browser.
+- **Financial and payment information**: with a CrawlHub key, the wallet balance. No card data.
+- **Web history**: the extension reads the address of the current tab when the user clicks "Copy cURL" or "Use current tab", and the address of a request that a proxy asks a login for. It does not save or send a list of visited sites. Sites that the user adds as rules are stored in the browser.
+
+Not handled: health information, personal communications, user activity (clicks, keystrokes), website content.
+
+Requests the extension makes, all started by a click:
+  1. `https://crawlhub.ai/tools/ip.json` on "Check IP".
+  2. `https://crawlhub.ai/mcp` on "Connect key" or "Refresh", with the user's own CrawlHub API key.
+
+While a proxy is on, browser traffic goes through the proxy that the user chose.
+
+Certifications: data is not sold, not used for anything unrelated to the extension, and not used for creditworthiness or lending.

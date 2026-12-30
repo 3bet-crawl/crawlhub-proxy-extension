@@ -2,6 +2,7 @@ import { callApi, ext, isFirefox } from '../lib/browser-api.js';
 import { checkCurrentExitIp, syncCrawlHubAccount } from '../lib/crawlhub-api.js';
 import { evaluateRoute, generatePacScript, resolveFirefoxProxyInfo } from '../lib/pac-generator.js';
 import { buildCrawlHubResidentialProfile, generateSessionId, parseBypassList } from '../lib/proxy-parser.js';
+import { loginOf, proxyOrigin, routeSignature, staleOrigins } from '../lib/proxy-logins.js';
 import { getActiveProfile, getProfilesIndex, loadState, saveState } from '../lib/storage.js';
 
 let cachedState = null;
@@ -15,9 +16,54 @@ async function ensureState() {
 }
 
 async function persistAndApply(nextState) {
-  cachedState = await saveState(nextState);
+  const prev = cachedState;
+  const rerouted = prev && routeSignature(prev) !== routeSignature(nextState);
+  // The last exit IP belongs to the old route.
+  const next = rerouted && nextState.lastIpCheck === prev.lastIpCheck ? { ...nextState, lastIpCheck: null } : nextState;
+  cachedState = await saveState(next);
   await applyAll(cachedState);
+  await resetStaleLogins(cachedState);
   return cachedState;
+}
+
+// ---- Proxy logins that Chromium remembers (see lib/proxy-logins.js). Kept in memory only, never on disk. ----
+const LOGINS_KEY = 'usedProxyLogins';
+let usedLogins = null;
+
+async function ensureUsedLogins() {
+  if (!usedLogins) {
+    const area = ext?.storage?.session;
+    const raw = area ? await callApi(area.get.bind(area), [LOGINS_KEY]) : null;
+    usedLogins ||= raw?.[LOGINS_KEY] || {};
+  }
+  return usedLogins;
+}
+
+async function saveUsedLogins() {
+  const area = ext?.storage?.session;
+  if (area) await callApi(area.set.bind(area), { [LOGINS_KEY]: usedLogins });
+}
+
+async function rememberLogin(creds) {
+  const origin = proxyOrigin(creds);
+  if (!ext?.browsingData || !origin) return;
+  const used = await ensureUsedLogins();
+  const login = loginOf(creds);
+  if (used[origin]?.login === login) return;
+  used[origin] = { login, since: used[origin]?.since || Date.now() };
+  await saveUsedLogins();
+}
+
+// The browser has no call for "forget this proxy login". Clearing cookies for the proxy's own origin does it. `since`
+// limits that to the time after the login was first used, so older cookies of the proxy provider's site stay.
+async function resetStaleLogins(state) {
+  if (!ext?.browsingData) return;
+  const used = await ensureUsedLogins();
+  for (const origin of staleOrigins(state, used)) {
+    await callApi(ext.browsingData.remove.bind(ext.browsingData), { since: used[origin].since - 1000, origins: [origin] }, { cookies: true });
+    delete used[origin];
+  }
+  await saveUsedLogins();
 }
 
 function normalizeHostCompare(host) {
@@ -40,7 +86,7 @@ function findCredentialsForChallenge(state, challenger, requestUrl = '') {
   if (state.mode === 'fixed') {
     const active = getActiveProfile(state);
     if (matchesEndpoint(active)) {
-      return { username: active.username, password: active.password || '', host: active.host, port: active.port };
+      return { username: active.username, password: active.password || '', protocol: active.protocol, host: active.host, port: active.port };
     }
     return null;
   }
@@ -64,6 +110,7 @@ function findCredentialsForChallenge(state, challenger, requestUrl = '') {
           return {
             username: route.profile.username,
             password: route.profile.password || '',
+            protocol: route.profile.protocol,
             host: route.profile.host,
             port: route.profile.port,
           };
@@ -74,7 +121,7 @@ function findCredentialsForChallenge(state, challenger, requestUrl = '') {
     }
     for (const p of Object.values(index)) {
       if (matchesEndpoint(p)) {
-        return { username: p.username, password: p.password || '', host: p.host, port: p.port };
+        return { username: p.username, password: p.password || '', protocol: p.protocol, host: p.host, port: p.port };
       }
     }
   }
@@ -260,6 +307,7 @@ async function resolveAuthResponse(details) {
     return { cancel: true };
   }
 
+  await rememberLogin(creds);
   return {
     authCredentials: {
       username: creds.username,

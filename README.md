@@ -18,9 +18,10 @@ Website and documentation: https://crawlhub.ai/tools/proxy-extension/
 
 ## Privacy & Security
 
-- Zero telemetry, zero analytics scripts, and zero third-party tracking inside the extension.
-- All profiles, credentials, domain rules, and your optional CrawlHub API key remain in local browser storage (`storage.local`).
-- External requests happen only when you explicitly click Connect/Refresh on CrawlHub (`https://crawlhub.ai/mcp`) or Check IP (`https://crawlhub.ai/tools/ip.json`).
+- No telemetry, analytics scripts, or third-party tracking inside the extension.
+- Profiles, logins, domain rules, and your optional CrawlHub API key are stored in this browser (`storage.local`, not encrypted by the extension). A proxy login is sent only to its own proxy server, and the API key only to `https://crawlhub.ai/mcp`.
+- The extension calls crawlhub.ai only when you click Connect key or Refresh (`/mcp`) or Check IP (`/tools/ip.json`). While a proxy is on, your browser traffic goes through that proxy.
+- `browsingData`: Chromium remembers one login per proxy server. When you change the login (new country, Rotate IP), the extension asks the browser to forget the old one. The same browser call deletes cookies of the proxy server's own domain that were set after that login was first used.
 - Privacy policy: https://crawlhub.ai/legal/privacy/
 
 ## Install from Release ZIP (Unpacked)
@@ -44,6 +45,8 @@ npm run test:e2e # End-to-end test in real Google Chrome with local authenticate
 ## Browser Protocol Notes
 
 - Chromium browsers (Chrome, Edge, Brave) do not natively support username/password authentication on SOCKS5 proxies. Use HTTP/HTTPS or IP-whitelisted SOCKS5 on Chromium, or Firefox for authenticated SOCKS5.
+- A browser uses one login per proxy server at a time. Auto-Switch rules cannot use two countries of the same gateway at once; the popup warns you.
+- In "New IP per connection" mode the IP changes when the browser opens a new connection. Open connections keep their IP.
 
 ## License
 

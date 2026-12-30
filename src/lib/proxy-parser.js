@@ -291,7 +291,7 @@ export function buildCrawlHubResidentialProfile({
   sticky = false,
   sessionId = '',
   sessionMinutes = 10,
-  protocol = 'http',
+  protocol = 'https', // TLS to the gateway, so the proxy login never travels in clear text
 }) {
   const sid = sticky ? (sessionId || generateSessionId(10)) : '';
   const mins = sticky ? Number(sessionMinutes || 10) : null;

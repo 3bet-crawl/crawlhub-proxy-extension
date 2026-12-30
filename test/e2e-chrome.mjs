@@ -11,13 +11,15 @@ const EXT_DIR = join(ROOT, 'dist', 'chrome');
 
 const EXPECTED_USER = 'crawlhub_e2e';
 const EXPECTED_PASS = 'p@ss_e2e_99';
-const EXPECTED_AUTH = 'Basic ' + Buffer.from(`${EXPECTED_USER}:${EXPECTED_PASS}`).toString('base64');
+const SECOND_USER = 'crawlhub_e2e_second';
+const authFor = (user) => 'Basic ' + Buffer.from(`${user}:${EXPECTED_PASS}`).toString('base64');
 
 function startAuthProxyServer() {
   const seen = { challenges: 0, authorizedUrls: [] };
   const server = http.createServer((req, res) => {
     const auth = req.headers['proxy-authorization'];
-    if (auth !== EXPECTED_AUTH) {
+    const user = [EXPECTED_USER, SECOND_USER].find((u) => auth === authFor(u));
+    if (!user) {
       seen.challenges += 1;
       res.writeHead(407, {
         'Proxy-Authenticate': 'Basic realm="CrawlHub E2E Proxy"',
@@ -28,7 +30,7 @@ function startAuthProxyServer() {
     }
     seen.authorizedUrls.push(req.url);
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-    res.end(JSON.stringify({ proxied: true, url: req.url, user: EXPECTED_USER }));
+    res.end(JSON.stringify({ proxied: true, url: req.url, user }));
   });
 
   return new Promise((resolvePromise) => {
@@ -252,6 +254,28 @@ async function run() {
     assert.ok(proxy.seen.challenges >= 1, 'Proxy should have issued a 407 challenge');
     assert.ok(proxy.seen.authorizedUrls.some((u) => u.includes('/verify-fixed')), 'Proxy should have received authorized fixed request');
     console.log(`Verified real Chrome traffic routed through authenticated HTTP proxy (407 auto-handled): ${bodyText}`);
+
+    // 3b. A second login on the SAME proxy server must be used at once (country change and Rotate IP only change the
+    // username). Chrome remembers the first login, so this fails when the extension does not reset it. Then back again.
+    const visit = async (path) => {
+      await tabCdp.send('Page.navigate', { url: `http://crawlhub-e2e-check.invalid/${path}` });
+      await new Promise((r) => setTimeout(r, 1200));
+      return JSON.parse(await tabCdp.eval(`document.body?.innerText || ''`)).user;
+    };
+    await popCdp.eval(`(() => {
+      document.getElementById('btn-toggle-add').click();
+      document.getElementById('pf-name').value = 'Second login E2E';
+      const paste = document.getElementById('pf-paste');
+      paste.value = ${JSON.stringify(proxyLine.replace(EXPECTED_USER, SECOND_USER))};
+      paste.dispatchEvent(new Event('input'));
+      document.getElementById('btn-save-connect').click();
+    })()`);
+    await new Promise((r) => setTimeout(r, 700));
+    assert.equal(await visit('second-login'), SECOND_USER, 'the new proxy login must replace the remembered one');
+    await popCdp.eval(`[...document.querySelectorAll('.profile-item')].find((i) => i.textContent.includes('US Residential E2E')).querySelector('.btn-primary').click()`);
+    await new Promise((r) => setTimeout(r, 700));
+    assert.equal(await visit('first-login-again'), EXPECTED_USER, 'switching back must use the first login again');
+    console.log('Verified a new login on the same proxy server replaces the one Chrome remembers.');
 
     // 4. Test Auto-Switch domain rules (PAC mode) in real Chrome!
     await popCdp.eval(`(() => {

@@ -7,6 +7,7 @@ import {
   TAG_COLORS,
 } from '../lib/constants.js';
 import { sanitizeDomainPattern } from '../lib/pac-generator.js';
+import { loginConflicts } from '../lib/proxy-logins.js';
 import {
   buildCrawlHubResidentialProfile,
   buildCurlCommand,
@@ -108,6 +109,8 @@ function renderStatus() {
     bannerMsg = 'Proxy settings are locked by browser policy.';
   } else if (state.lastAuthError) {
     bannerMsg = state.lastAuthError;
+  } else if (loginConflicts(state).length) {
+    bannerMsg = `Your rules use ${loginConflicts(state)[0]} with more than one login. The browser keeps one login per proxy server, so these sites can share one exit IP. Use one country per server in Rules.`;
   }
   setAlert(bannerMsg);
   $('ff-perm-banner').classList.toggle('hidden', !engineIsFirefox || firefoxHasHostPerm);
